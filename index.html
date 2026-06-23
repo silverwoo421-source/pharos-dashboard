@@ -224,9 +224,12 @@
 
   function pctHTML(val) {
     if (!val || val === '' || val === '#DIV/0!') return '<span class="delta-neutral">-</span>';
-    const n = parseFloat(val);
+    // Sheets stores percentage as string like "-40%" or as decimal like -0.4
+    const str = String(val).replace('%','').trim();
+    const n = parseFloat(str);
     if (isNaN(n)) return '<span class="delta-neutral">-</span>';
-    const pct = (n * 100).toFixed(1);
+    // If original had %, it's already a percentage value
+    const pct = String(val).includes('%') ? n.toFixed(1) : (n * 100).toFixed(1);
     const cls = n >= 0 ? 'pct-up' : 'pct-down';
     const sign = n >= 0 ? '+' : '';
     return `<span class="${cls}">${sign}${pct}%</span>`;
@@ -243,9 +246,11 @@
     if (!val || val === '' || val === '#DIV/0!') return '<span class="delta-neutral">-</span>';
     const n = parseFloat(val);
     if (isNaN(n)) return '<span class="delta-neutral">-</span>';
-    const pct = (n * 100).toFixed(1);
-    const cls = n >= 0 ? 'delta-up' : 'delta-down';
-    const sign = n >= 0 ? '+' : '';
+    const str2 = String(val).replace('%','').trim();
+    const n2 = parseFloat(str2);
+    const pct = String(val).includes('%') ? n2.toFixed(1) : (n2 * 100).toFixed(1);
+    const cls = n2 >= 0 ? 'delta-up' : 'delta-down';
+    const sign = n2 >= 0 ? '+' : '';
     return `<span class="${cls}">${sign}${pct}%</span>`;
   }
 
