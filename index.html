@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>파로스 주간 대시보드</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Pretendard', 'Apple SD Gothic Neo', -apple-system, sans-serif;
+      background: #F7F8FA;
+      color: #1A1D23;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #fff;
+      border-bottom: 1px solid #EAECF0;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      font-size: 15px;
+      font-weight: 600;
+      color: #1A1D23;
+      letter-spacing: -0.02em;
+    }
+
+    .badge {
+      font-size: 11px;
+      background: #EEF2FF;
+      color: #4361EE;
+      padding: 3px 8px;
+      border-radius: 20px;
+      font-weight: 500;
+    }
+
+    .updated {
+      margin-left: auto;
+      font-size: 12px;
+      color: #9EA3AE;
+    }
+
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 32px 24px;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #6B7280;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    /* 로딩 */
+    .loading {
+      text-align: center;
+      padding: 80px;
+      color: #9EA3AE;
+      font-size: 14px;
+    }
+
+    /* KPI 카드 */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .kpi-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      border: 1px solid #EAECF0;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: #6B7280;
+      margin-bottom: 8px;
+    }
+
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: #1A1D23;
+      margin-bottom: 6px;
+    }
+
+    .kpi-delta {
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .delta-up { color: #12B76A; }
+    .delta-down { color: #F04438; }
+    .delta-neutral { color: #9EA3AE; }
+
+    /* 테이블 */
+    .table-wrap {
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid #EAECF0;
+      overflow-x: auto;
+      margin-bottom: 32px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    thead tr {
+      background: #F9FAFB;
+    }
+
+    th {
+      padding: 10px 14px;
+      text-align: right;
+      font-weight: 600;
+      font-size: 12px;
+      color: #6B7280;
+      border-bottom: 1px solid #EAECF0;
+      white-space: nowrap;
+    }
+
+    th:first-child { text-align: left; }
+
+    td {
+      padding: 10px 14px;
+      text-align: right;
+      border-bottom: 1px solid #F2F4F7;
+      color: #374151;
+      white-space: nowrap;
+    }
+
+    td:first-child {
+      text-align: left;
+      font-weight: 500;
+      color: #1A1D23;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .avg-row td {
+      background: #F9FAFB;
+      font-weight: 600;
+      color: #4361EE;
+    }
+
+    .pct-up { color: #12B76A; font-weight: 500; }
+    .pct-down { color: #F04438; font-weight: 500; }
+
+    .sub-row td:first-child {
+      padding-left: 28px;
+      color: #6B7280;
+      font-weight: 400;
+    }
+
+    /* 에러 */
+    .error {
+      text-align: center;
+      padding: 60px;
+      color: #F04438;
+      font-size: 14px;
+    }
+
+    @media (max-width: 768px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      header { padding: 14px 16px; }
+      main { padding: 20px 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <span class="logo">파로스 주간 대시보드</span>
+  <span class="badge">자동 업데이트</span>
+  <span class="updated" id="updated-at">로딩 중...</span>
+</header>
+
+<main>
+  <div id="app">
+    <div class="loading">데이터를 불러오는 중입니다...</div>
+  </div>
+</main>
+
+<script>
+  // ✅ 여기에 웹에 게시한 summary 시트 URL 넣어줘요
+  const SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRnKsvl8katMUwiycTvuELVVj-yKGa2cM5Gr0_h-m3aarfRq3MRnCGFvMxpY67J3joVpG_KIbi-LMS5/pub?gid=656229366&single=true&output=csv';
+
+  async function fetchData() {
+    const res = await fetch(SHEET_URL);
+    const text = await res.text();
+    return parseCSV(text);
+  }
+
+  function parseCSV(text) {
+    const lines = text.trim().split('\n');
+    return lines.map(line => {
+      const result = [];
+      let cur = '', inQ = false;
+      for (let ch of line) {
+        if (ch === '"') inQ = !inQ;
+        else if (ch === ',' && !inQ) { result.push(cur.trim()); cur = ''; }
+        else cur += ch;
+      }
+      result.push(cur.trim());
+      return result;
+    });
+  }
+
+  function pctHTML(val) {
+    if (!val || val === '' || val === '#DIV/0!') return '<span class="delta-neutral">-</span>';
+    const n = parseFloat(val);
+    if (isNaN(n)) return '<span class="delta-neutral">-</span>';
+    const pct = (n * 100).toFixed(1);
+    const cls = n >= 0 ? 'pct-up' : 'pct-down';
+    const sign = n >= 0 ? '+' : '';
+    return `<span class="${cls}">${sign}${pct}%</span>`;
+  }
+
+  function num(val) {
+    if (!val || val === '') return '-';
+    const n = parseFloat(val);
+    if (isNaN(n)) return val;
+    return n % 1 === 0 ? n.toLocaleString() : n.toFixed(1);
+  }
+
+  function deltaTag(val) {
+    if (!val || val === '' || val === '#DIV/0!') return '<span class="delta-neutral">-</span>';
+    const n = parseFloat(val);
+    if (isNaN(n)) return '<span class="delta-neutral">-</span>';
+    const pct = (n * 100).toFixed(1);
+    const cls = n >= 0 ? 'delta-up' : 'delta-down';
+    const sign = n >= 0 ? '+' : '';
+    return `<span class="${cls}">${sign}${pct}%</span>`;
+  }
+
+  async function render() {
+    try {
+      const rows = await fetchData();
+      // rows[0] = 헤더 (구분, ~26주평균, 18주, 19주 ... 전주증감율, 연평균대비)
+      const headers = rows[0];
+      const lastWeekIdx = headers.length - 3; // 전주증감율 바로 앞
+      const prevWeekIdx = lastWeekIdx - 1;
+      const wowIdx = headers.length - 2;
+      const yoyIdx = headers.length - 1;
+      const avgIdx = 1;
+
+      const lastWeek = headers[lastWeekIdx];
+      const avgLabel = headers[avgIdx];
+
+      // 데이터 행 찾기
+      const findRow = (label) => rows.find(r => r[0] && r[0].includes(label));
+
+      const gaRow = findRow('홈페이지 유입수') || findRow('홈페이지유입');
+      const joinRow = findRow('가입자수');
+      const pharosRow = findRow('파로스 가입') || findRow('파로스');
+      const stellaRow = findRow('스텔라 가입') || findRow('스텔라');
+      const cmsRow = findRow('CMS');
+      const leaveRow = findRow('탈퇴자수') || findRow('탈퇴');
+
+      // KPI 카드
+      const kpis = [
+        { label: '홈페이지 유입수', row: gaRow },
+        { label: '가입자수', row: joinRow },
+        { label: 'CMS 등록', row: cmsRow },
+        { label: '탈퇴자수', row: leaveRow },
+      ];
+
+      let kpiHTML = '';
+      for (const k of kpis) {
+        if (!k.row) continue;
+        const val = k.row[lastWeekIdx];
+        const wow = k.row[wowIdx];
+        kpiHTML += `
+          <div class="kpi-card">
+            <div class="kpi-label">${k.label}</div>
+            <div class="kpi-value">${num(val)}</div>
+            <div class="kpi-delta">${deltaTag(wow)} 전주 대비</div>
+          </div>`;
+      }
+
+      // 테이블
+      const tableRows = [
+        { row: gaRow, label: '홈페이지 유입수', sub: false },
+        { row: joinRow, label: '가입자수', sub: false },
+        { row: pharosRow, label: 'ㄴ파로스', sub: true },
+        { row: stellaRow, label: 'ㄴ스텔라', sub: true },
+        { row: cmsRow, label: 'CMS 등록자수', sub: false },
+        { row: leaveRow, label: '탈퇴자수', sub: false },
+      ];
+
+      // 주차 헤더 (avgIdx+1 ~ lastWeekIdx)
+      const weekHeaders = headers.slice(avgIdx + 1, lastWeekIdx + 1);
+
+      let thHTML = `<th>구분</th><th>${avgLabel}</th>`;
+      for (const wk of weekHeaders) thHTML += `<th>${wk}</th>`;
+      thHTML += `<th>전주 증감율</th><th>연평균 대비</th>`;
+
+      let tbHTML = '';
+      for (const tr of tableRows) {
+        if (!tr.row) continue;
+        const cls = tr.sub ? 'sub-row' : '';
+        let tdHTML = `<td>${tr.label}</td><td>${num(tr.row[avgIdx])}</td>`;
+        for (let i = avgIdx + 1; i <= lastWeekIdx; i++) {
+          tdHTML += `<td>${num(tr.row[i])}</td>`;
+        }
+        tdHTML += `<td>${pctHTML(tr.row[wowIdx])}</td><td>${pctHTML(tr.row[yoyIdx])}</td>`;
+        tbHTML += `<tr class="${cls}">${tdHTML}</tr>`;
+      }
+
+      document.getElementById('updated-at').textContent = `최종 업데이트: ${new Date().toLocaleDateString('ko-KR')}`;
+
+      document.getElementById('app').innerHTML = `
+        <p class="section-title">이번 주 핵심 지표 (${lastWeek})</p>
+        <div class="kpi-grid">${kpiHTML}</div>
+
+        <p class="section-title">주차별 추이</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>${thHTML}</tr></thead>
+            <tbody>${tbHTML}</tbody>
+          </table>
+        </div>
+      `;
+
+    } catch (e) {
+      document.getElementById('app').innerHTML = `<div class="error">데이터를 불러오지 못했습니다. (${e.message})</div>`;
+    }
+  }
+
+  render();
+</script>
+</body>
+</html>
